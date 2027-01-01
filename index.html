@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ממיר PDF לקובץ עריך (Word)</title>
+  <!-- ספריות לקריאת PDF וליצירת קובץ Word בדפדפן -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --success-hover: #059669;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 24px 14px 60px;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 2rem;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.2s ease;
+      background: #0b1120;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.08);
+    }
+
+    .dropzone span {
+      font-size: 2.6rem;
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .dropzone input[type="file"] {
+      display: none;
+    }
+
+    .status {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 0.95rem;
+      color: #60a5fa;
+      min-height: 22px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 300px;
+      background: #0b1120;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      resize: vertical;
+      outline: none;
+      margin-bottom: 14px;
+    }
+
+    textarea:focus {
+      border-color: var(--primary);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .actions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    button {
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s ease;
+      color: white;
+    }
+
+    .btn-success {
+      background: var(--success);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: var(--success-hover);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #334155;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #475569;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .note {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ממיר PDF לקובץ עריך</h1>
+      <p>מחלץ טקסט מקובץ PDF ומייצא ל-Word (.docx) או טקסט — הכל רץ מקומית בדפדפן</p>
+    </header>
+
+    <div class="card">
+      <div class="dropzone" id="dropzone">
+        <span>📄</span>
+        <strong>לחץ כאן או גרור קובץ PDF</strong>
+        <p style="color: #94a3b8; margin: 6px 0 0; font-size: 0.88rem;">
+          הקובץ נשאר במחשב שלך ולא עולה לשום שרת
+        </p>
+        <input type="file" id="pdfInput" accept="application/pdf" />
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="card" id="resultCard" style="display: none;">
+      <textarea id="outputText" placeholder="כאן יופיע הטקסט שחולץ מהקובץ — תוכל לערוך אותו ישירות לפני ההורדה..."></textarea>
+      <div class="actions">
+        <button class="btn-success" id="downloadDocxBtn">הורד כ-Word (.docx)</button>
+        <button class="btn-primary" id="downloadTxtBtn">הורד כטקסט (.txt)</button>
+        <button class="btn-secondary" id="copyBtn">העתק טקסט</button>
+      </div>
+      <div class="note">
+        טיפ: אפשר לערוך את הטקסט בתיבה למעלה לפני הלחיצה על "הורד כ-Word".
+      </div>
+    </div>
+  </div>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const dropzone = document.getElementById("dropzone");
+    const pdfInput = document.getElementById("pdfInput");
+    const statusEl = document.getElementById("status");
+    const resultCard = document.getElementById("resultCard");
+    const outputText = document.getElementById("outputText");
+    const downloadDocxBtn = document.getElementById("downloadDocxBtn");
+    const downloadTxtBtn = document.getElementById("downloadTxtBtn");
+    const copyBtn = document.getElementById("copyBtn");
+
+    let originalFileName = "converted";
+
+    dropzone.addEventListener("click", () => pdfInput.click());
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (file && file.type === "application/pdf") {
+        processPdf(file);
+      } else {
+        statusEl.textContent = "נא לבחור קובץ PDF תקין.";
+      }
+    });
+
+    pdfInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) processPdf(file);
+    });
+
+    async function processPdf(file) {
+      originalFileName = file.name.replace(/\.pdf$/i, "");
+      statusEl.textContent = "קורא את הקובץ ומחלץ טקסט...";
+      resultCard.style.display = "none";
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullText = "";
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          statusEl.textContent = `מעבד עמוד ${pageNum} מתוך ${pdf.numPages}...`;
+          const page = await pdf.getPage(pageNum);
+          const textContent = await page.getTextContent();
+
+          // קיבוץ פריטי טקסט לפי שורות
+          let lastY = null;
+          let lineText = "";
+          const lines = [];
+
+          for (const item of textContent.items) {
+            const currentY = Math.round(item.transform[5]);
+            if (lastY !== null && Math.abs(currentY - lastY) > 6) {
+              if (lineText.trim()) lines.push(lineText.trim());
+              lineText = item.str;
+            } else {
+              lineText += (lineText && !lineText.endsWith(" ") && item.str ? " " : "") + item.str;
+            }
+            lastY = currentY;
+          }
+          if (lineText.trim()) lines.push(lineText.trim());
+
+          fullText += `--- עמוד ${pageNum} ---\n` + lines.join("\n") + "\n\n";
+        }
+
+        const cleaned = fullText.trim();
+        outputText.value = cleaned;
+        resultCard.style.display = "block";
+
+        if (!cleaned.replace(/--- עמוד \d+ ---/g, "").trim()) {
+          statusEl.textContent = "הקובץ נטען, אך נראה שאין בו טקסט (כנראה PDF סרוק/תמונה).";
+        } else {
+          statusEl.textContent = `הושלם! חולצו ${pdf.numPages} עמודים בהצלחה.`;
+        }
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "אירעה שגיאה בקריאת הקובץ. ודא שזהו PDF תקין ולא מוגן בסיסמה.";
+      }
+    }
+
+    downloadDocxBtn.addEventListener("click", async () => {
+      const text = outputText.value;
+      if (!text.trim()) return;
+
+      const { Document, Packer, Paragraph, TextRun } = window.docx;
+
+      const paragraphs = text.split("\n").map(line =>
+        new Paragraph({
+          bidirectional: true,
+          children: [
+            new TextRun({
+              text: line,
+              rightToLeft: true,
+              font: "Arial",
+              size: 24
+            })
+          ]
+        })
+      );
+
+      const doc = new Document({
+        sections: [
+          {
+            properties: {},
+            children: paragraphs
+          }
+        ]
+      });
+
+      const blob = await Packer.toBlob(doc);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${originalFileName}.docx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    downloadTxtBtn.addEventListener("click", () => {
+      const text = outputText.value;
+      if (!text.trim()) return;
+
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${originalFileName}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(outputText.value);
+        const orig = copyBtn.textContent;
+        copyBtn.textContent = "הועתק! ✅";
+        setTimeout(() => (copyBtn.textContent = orig), 1500);
+      } catch {
+        outputText.select();
+        document.execCommand("copy");
+      }
+    });
+  </script>
+</body>
+</html>
